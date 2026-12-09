@@ -1,7 +1,8 @@
 import axios from "axios";
 import { getItem } from "../Storage/Index";
-export const baseURL = "https://api.ischoolforme.innovadorhub.com/api";
+// export const baseURL = "https://api.ischoolforme.innovadorhub.com/api";
 // export const baseURL = "http://192.168.18.12:5013/api";
+export const baseURL = "https://easyfee.osquare.solutions/api";
 
 const Axios = axios.create({
   baseURL: baseURL,

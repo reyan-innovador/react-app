@@ -1,7 +1,8 @@
 import React from "react";
 import * as yup from "yup";
 import { useFormik } from "formik";
-import { Axios } from "../utils/Axios/Index";
+import toast from "react-hot-toast";
+import { STUDENT_FEEDBACK } from "../utils/apis/studentFeedback";
 import Loader from "../components/Loader";
 import { setItem, encryptData } from "../utils/Storage/Index";
 import { useDispatch } from "react-redux";
@@ -28,73 +29,42 @@ const StudentLogin = () => {
     validationSchema,
     onSubmit: (values) => {
       setLoading(true);
-      Axios.post("/FeedBackStudent/Login", values)
-        .then((res) => {
-          if (res.data.statusCode == 200) {
-            const {
-              id,
-              studentId,
-              studentName,
-              days,
-              semester,
-              batch,
-              module,
-              slot,
-              faculty,
-              token,
-              campusId,
-              instituteId,
-              campus,
-              institute,
-            } = res.data?.result;
+      // EasyFee: POST /auth/studentFeedbackLogin
+      STUDENT_FEEDBACK.login(values.studentId, values.password)
+        .then(({ token, user }) => {
+          setItem("token", { token: token });
+          setItem("userId", { userId: user.id });
+          setItem("role", { role: "student" });
+          setItem("user", { user });
 
-
-            
-            setItem("token", { token: token });
-            setItem("userId", { userId: id });
-            setItem("role", { role: "student" });
-            setItem("user", {
-              user: {
-                id,
-                studentId,
-                studentName,
-                days,
-                semester,
-                batch,
-                module,
-                slot,
-                faculty,
-                campusId,
-                instituteId,
-                campus,
-                institute,
-              },
-            });
-
-            dispatch({ type: "setLogin", payload: encryptData(true) });
-            dispatch({
-              type: "setToken",
-              payload: encryptData({ token: token }),
-            });
-            dispatch({
-              type: "setUser",
-              payload: encryptData({
-                id,
-                studentId,
-                campusId,
-                instituteId,
-              }),
-            });
-            dispatch({
-              type: "setRole",
-              payload: encryptData({ role: "student" }),
-            });
-            navigate("/studentfeedback");
-            setLoading(false);
-          }
+          dispatch({ type: "setLogin", payload: encryptData(true) });
+          dispatch({
+            type: "setToken",
+            payload: encryptData({ token: token }),
+          });
+          dispatch({
+            type: "setUser",
+            payload: encryptData({
+              id: user.id,
+              studentId: user.studentId,
+              campusId: user.campusId,
+            }),
+          });
+          dispatch({
+            type: "setRole",
+            payload: encryptData({ role: "student" }),
+          });
+          navigate("/student-feedback");
+          setLoading(false);
         })
         .catch((err) => {
           console.log(err);
+          // 401 / 404 / 422 all mean wrong credentials
+          toast.error(
+            err?.response
+              ? "Invalid Student ID or password."
+              : "Couldn't reach the server. Please check your internet connection."
+          );
           setLoading(false);
         });
     },

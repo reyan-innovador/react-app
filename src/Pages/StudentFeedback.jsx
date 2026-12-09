@@ -11,7 +11,12 @@ import {
 } from "../utils/Storage/Index";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Axios } from "../utils/Axios/Index";
+import {
+  STUDENT_FEEDBACK,
+  firstErrorMessage,
+  isAlreadySubmitted,
+  toFeedbackPayload,
+} from "../utils/apis/studentFeedback";
 
 import APTECHLOGO from "../assets/images/aptech-logo.png";
 
@@ -86,7 +91,7 @@ function StudentFeedback() {
     },
     validationSchema,
     onSubmit: async (values) => {
-      await checkFeedbackSubmission(values);
+      await submitFeedback(values);
     },
   });
 
@@ -213,13 +218,6 @@ function StudentFeedback() {
     ],
   };
 
-  const GetMonthYear = () => {
-    const currentDate = new Date();
-    const month = String(currentDate.getMonth() + 1).padStart(2, "0");
-    const year = currentDate.getFullYear();
-    return `${year}-${month}`;
-  };
-
   const [count, setCount] = useState(5);
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -236,57 +234,42 @@ function StudentFeedback() {
     navigate("/student-login");
   };
 
-  const checkFeedbackSubmission = async (values) => {
+  // EasyFee: POST /feedback/add. "Already submitted this month" comes back as a 422.
+  const submitFeedback = async (values) => {
+    let payload;
+    try {
+      payload = toFeedbackPayload(values, user?.studentId);
+    } catch (err) {
+      console.error(err);
+      toast.error("Something went wrong. Please try again.");
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const response = await Axios.post("/Feedback/Get", {
-        filterParams: {
-          StudentId: user?.studentId,
-          Month: GetMonthYear(),
-        },
-      });
-      console.log("Response from feedback submission check:", response.data);
-      if (response.data?.result?.data && response.data?.result?.data?.length > 0) {
+      await STUDENT_FEEDBACK.add(payload);
+      setIsCompleted(true);
+      const timer = setInterval(() => {
+        setCount((prevCount) => prevCount - 1);
+      }, 1000);
+
+      setTimeout(() => {
+        clearInterval(timer);
+        Logout();
+      }, 5000);
+    } catch (err) {
+      console.error("Error submitting feedback:", err);
+      if (isAlreadySubmitted(err)) {
         setHasSubmitted(true);
-        toast.error("Feedback already submitted for this month.");
-        setIsLoading(false);
-        return;
+      } else if (err?.response?.status !== 401) {
+        toast.error(
+          err?.response
+            ? firstErrorMessage(err) || "Feedback submission failed. Please try again."
+            : "Couldn't reach the server. Please check your internet connection."
+        );
       }
-
-      // If no feedback exists, proceed with submission
-      SendData(values);
-    } catch (error) {
-      console.error("Error checking feedback submission:", error);
-      toast.error("Error checking feedback status. Please try again.");
-      setIsLoading(false);
     }
-  };
-
-  const SendData = (values) => {
-    const UpdatedPayload = Object.assign(
-      { month: GetMonthYear(), ...user },
-      values
-    );
-    delete UpdatedPayload.id;
-
-    Axios.post("/Feedback/Add", UpdatedPayload)
-      .then((res) => {
-        setIsCompleted(true);
-        const timer = setInterval(() => {
-          setCount((prevCount) => prevCount - 1);
-        }, 1000);
-
-        setTimeout(() => {
-          clearInterval(timer);
-          Logout();
-        }, 5000);
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error submitting feedback:", err);
-        toast.error("Feedback submission failed. Please try again.");
-        setIsLoading(false);
-      });
+    setIsLoading(false);
   };
 
   if (isCompleted) {
@@ -387,18 +370,18 @@ function StudentFeedback() {
                   </div>
                   <div className="sm:col-span-1">
                     <dt className="text-sm font-medium text-gray-500">
-                      Semester
+                      Course
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900">
-                      {user?.semester}
+                      {user?.course}
                     </dd>
                   </div>
                   <div className="sm:col-span-1">
                     <dt className="text-sm font-medium text-gray-500">
-                      Module
+                      Father Name
                     </dt>
                     <dd className="mt-1 text-sm text-gray-900">
-                      {user?.module}
+                      {user?.fatherName}
                     </dd>
                   </div>
                   <div className="sm:col-span-1">

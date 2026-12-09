@@ -5,7 +5,7 @@ import { Route, Routes, useNavigate } from "react-router-dom";
 
 import { useDispatch, useSelector } from "react-redux";
 import Router from "./Router/Router";
-import { clear, decryptData, encryptData } from "./utils/Storage/Index";
+import { clear, decryptData, encryptData, getItem } from "./utils/Storage/Index";
 import { Axios } from "./utils/Axios/Index";
 
 export default function App() {
@@ -36,7 +36,9 @@ export default function App() {
       return response;
     },
     async (error) => {
-      if (error?.response?.status === 401) {
+      // skipAuthRedirect: the student feedback login, where a 401 just means a wrong password.
+      if (error?.response?.status === 401 && !error.config?.skipAuthRedirect) {
+        const wasStudent = getItem("role")?.role === "student";
         Axios.interceptors.request.eject(myInter);
         clear();
         dispatch({ type: "setLogin", payload: encryptData(false) });
@@ -44,7 +46,7 @@ export default function App() {
         dispatch({ type: "setUser", payload: null });
         dispatch({ type: "setRole", payload: null });
         dispatch({ type: "setToken", payload: null });
-        navigate("/login");
+        navigate(wasStudent ? "/student-login" : "/login");
       }
 
       return Promise.reject(error);
